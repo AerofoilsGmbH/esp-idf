@@ -14,6 +14,7 @@ from rich.markup import escape
 from rich.text import Text
 from shell_types import SHELL_CLASSES
 from shell_types import SUPPORTED_SHELLS
+from shell_types import UnixShell
 from utils import conf
 from utils import run_cmd
 
@@ -149,7 +150,16 @@ def print_uninstall_msg() -> Text:
     help='Enable debug information.',
 )
 @click.option('-q', '--quiet', is_flag=True, help='Suppress all output.')
-def main(shell: str, list_shells: bool, export: bool, no_color: bool, debug_flag: bool, quiet: bool) -> None:
+@click.option(
+    '--cache-file',
+    metavar='FILE',
+    default=None,
+    help='With --export, also store the generated environment in FILE, '
+    'so export.sh can reuse it next time without starting Python.',
+)
+def main(
+    shell: str, list_shells: bool, export: bool, no_color: bool, debug_flag: bool, quiet: bool, cache_file: str | None
+) -> None:
     install_exception_reporting()
 
     # Fill config global holder before configure_output
@@ -160,6 +170,7 @@ def main(shell: str, list_shells: bool, export: bool, no_color: bool, debug_flag
         no_color=no_color,
         debug=debug_flag,
         quiet=quiet,
+        cache_file=cache_file,
     )
     configure_output(no_color=no_color, quiet=quiet, debug=debug_flag)
 
@@ -190,7 +201,13 @@ def main(shell: str, list_shells: bool, export: bool, no_color: bool, debug_flag
     shell_obj = SHELL_CLASSES[detected_shell](detected_shell, deactivate_cmd, new_esp_idf_env)
 
     if conf.ARGS.export:
+        # The cache is only valid when no other ESP-IDF environment had to be deactivated first
+        cache_file = conf.ARGS.cache_file if not os.environ.get('IDF_DEACTIVATE_FILE_PATH') else None
+        if cache_file and isinstance(shell_obj, UnixShell):
+            shell_obj.static_completion = True
         shell_obj.export()
+        if cache_file and isinstance(shell_obj, UnixShell):
+            shell_obj.write_cache(cache_file)
         sys.exit()
 
     log.print(
