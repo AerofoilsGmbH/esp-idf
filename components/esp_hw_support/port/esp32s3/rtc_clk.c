@@ -50,8 +50,15 @@ void rtc_clk_bbpll_add_consumer(void)
     // Should be refactored in PM-653
     if (s_bbpll_digi_consumers_ref_count == 0) {
         if (s_cur_pll_freq == 0) {
-            rtc_clk_bbpll_enable();
-            rtc_clk_bbpll_configure(rtc_clk_xtal_freq_get(), CLK_LL_PLL_480M_FREQ_MHZ);
+            if (clk_ll_cpu_get_src() == SOC_CPU_CLK_SRC_PLL) {
+                // The CPU already runs from the BBPLL (e.g. left on it by the bootloader), so it is enabled
+                // and calibrated. Re-calibrating it here would disturb the CPU clock, and the calibration-done
+                // flag never rises on targets that do not model it (QEMU), which hangs the startup.
+                s_cur_pll_freq = clk_ll_bbpll_get_freq_mhz();
+            } else {
+                rtc_clk_bbpll_enable();
+                rtc_clk_bbpll_configure(rtc_clk_xtal_freq_get(), CLK_LL_PLL_480M_FREQ_MHZ);
+            }
         }
     }
     s_bbpll_digi_consumers_ref_count++;
@@ -319,6 +326,10 @@ void rtc_clk_cpu_freq_set_config(const rtc_cpu_freq_config_t *config)
         if (old_cpu_clk_src != SOC_CPU_CLK_SRC_PLL) {
             rtc_clk_bbpll_enable();
             rtc_clk_bbpll_configure(rtc_clk_xtal_freq_get(), config->source_freq_mhz);
+        } else if (s_cur_pll_freq == 0) {
+            // BBPLL inherited from the bootloader: record its frequency, so that consumers and the fast path of
+            // rtc_clk_cpu_freq_set_config_fast() see it as running
+            s_cur_pll_freq = clk_ll_bbpll_get_freq_mhz();
         }
         rtc_clk_cpu_freq_to_pll_mhz(config->freq_mhz);
     } else if (config->source == SOC_CPU_CLK_SRC_RC_FAST) {
