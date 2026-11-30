@@ -249,6 +249,16 @@ def action_extensions(base_actions: dict, project_path: str) -> Any:
                     print(f'Removing: {file_to_delete}')
                 os.remove(file_to_delete)
 
+    def env_cache_clear(action: str, ctx: Context, args: PropertyDict) -> None:
+        # Same location as used by export.sh with IDF_EXPORT_CACHE=1
+        tools_path = os.environ.get('IDF_TOOLS_PATH') or os.path.join(os.path.expanduser('~'), '.espressif')
+        cache_dir = os.path.join(tools_path, 'export_cache')
+        if not os.path.isdir(cache_dir):
+            print(f'No ESP-IDF environment cache found in {cache_dir}')
+            return
+        shutil.rmtree(cache_dir)
+        print(f'Removed ESP-IDF environment cache {cache_dir}')
+
     def set_target(action: str, ctx: Context, args: PropertyDict, idf_target: str) -> None:
         if not args['preview'] and idf_target in PREVIEW_TARGETS:
             raise FatalError(
@@ -809,6 +819,14 @@ def action_extensions(base_actions: dict, project_path: str) -> Any:
                     'Delete generated Python byte code from the IDF directory '
                     'which may cause issues when switching between IDF and Python versions. '
                     'It is advised to run this target after switching versions.'
+                ),
+            },
+            'env-cache-clear': {
+                'callback': env_cache_clear,
+                'short_help': 'Delete the environment cache of export.sh',
+                'help': (
+                    'Delete the cached environment that export.sh creates and uses when IDF_EXPORT_CACHE=1 is set. '
+                    'The next activation runs the full Python activation and creates a new cache.'
                 ),
             },
         }
