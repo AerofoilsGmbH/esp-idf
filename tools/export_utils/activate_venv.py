@@ -16,6 +16,7 @@ from console_output import status_message
 from console_output import warn
 from shell_types import SHELL_CLASSES
 from shell_types import SUPPORTED_SHELLS
+from shell_types import UnixShell
 from utils import conf
 from utils import run_cmd
 
@@ -44,6 +45,14 @@ def parse_arguments() -> argparse.Namespace:
         help=('Enable debug information.'),
     )
     parser.add_argument('-q', '--quiet', action='store_true', help=('Suppress all output.'))
+    parser.add_argument(
+        '--cache-file',
+        metavar='FILE',
+        help=(
+            'With --export, also store the generated environment in FILE, '
+            'so export.sh can reuse it next time without starting Python.'
+        ),
+    )
 
     return parser.parse_args()
 
@@ -193,7 +202,13 @@ def main() -> None:
     shell = SHELL_CLASSES[detected_shell](detected_shell, deactivate_cmd, new_esp_idf_env)
 
     if conf.ARGS.export:
+        # The cache is only valid when no other ESP-IDF environment had to be deactivated first
+        cache_file = conf.ARGS.cache_file if not os.environ.get('IDF_DEACTIVATE_FILE_PATH') else None
+        if cache_file and isinstance(shell, UnixShell):
+            shell.static_completion = True
         shell.export()
+        if cache_file and isinstance(shell, UnixShell):
+            shell.write_cache(cache_file)
         sys.exit()
 
     eprint(
