@@ -58,6 +58,7 @@ fi
 # only until anything it was generated from changes (ESP-IDF scripts, tools.json, requirements, installed tools,
 # Python virtual environments, python3). A cached activation skips the Python dependency check and the outdated
 # tools report, which run again whenever the cache is regenerated.
+# Run 'idf.py env-cache-clear' to delete the cache.
 idf_export_cache=""
 if [ "${IDF_EXPORT_CACHE-0}" = "1" ] && [ -z "${IDF_DEACTIVATE_FILE_PATH-}" ] && [ "$shell_type" != "detect" ]
 then
